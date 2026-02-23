@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kasir - Kompas Coffee</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&family=Roboto+Mono&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --coffee: #4A2C2A;
+      --cream: #F5E8C7;
+      --green: #6B8E23;
+      --light: #fdfaf5;
+      --dark: #3c2f2f;
+      --red: #c0392b;
+      --disabled: #aaa;
+    }
+    body { font-family: 'Poppins', sans-serif; background: var(--light); margin:0; padding:0; color:var(--dark); }
+    .container { max-width:1300px; margin:20px auto; padding:0 15px; }
+    h1, h2 { text-align:center; color:var(--coffee); }
+    .tabs { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin:20px 0; }
+    .tab-btn { padding:12px 25px; background:#eee; border:none; cursor:pointer; font-size:1.05rem; border-radius:8px; transition:0.3s; }
+    .tab-btn.active { background:var(--coffee); color:white; }
+    .section { display:none; background:white; padding:25px; border-radius:10px; box-shadow:0 5px 15px rgba(0,0,0,0.08); }
+    .section.active { display:block; }
+
+    .form-group { margin:15px 0; }
+    label { display:block; margin-bottom:6px; font-weight:500; }
+    input, button { padding:10px; width:100%; border:1px solid #ccc; border-radius:6px; font-size:1rem; }
+    button { background:var(--green); color:white; border:none; cursor:pointer; }
+    button:hover { background:#5a7d1e; }
+    .btn-red { background:var(--red); }
+    .btn-red:hover { background:#a93226; }
+
+    table { width:100%; border-collapse:collapse; margin:20px 0; }
+    th, td { padding:12px; text-align:left; border-bottom:1px solid #eee; vertical-align:middle; }
+    th { background:var(--coffee); color:white; }
+    tr:hover { background:#fdfaf5; }
+    tr.clickable:hover { background:#ffe8cc; cursor:pointer; }
+    .editable { cursor:pointer; background:#fffaf0; }
+    .editable:focus { outline:none; background:#ffe; }
+
+    .btn-plus { 
+      background:var(--green); color:white; border:none; border-radius:50%; width:36px; height:36px; 
+      font-size:1.4rem; cursor:pointer; display:flex; align-items:center; justify-content:center; margin:0 auto;
+    }
+    .btn-plus:hover:not(:disabled) { background:#5a7d1e; transform:scale(1.1); }
+    .btn-plus:disabled { background:var(--disabled); cursor:not-allowed; opacity:0.6; }
+
+    #kasir { display:grid; grid-template-columns:2fr 1fr; gap:25px; }
+    #summary { background:#fdfaf5; padding:20px; border-radius:10px; }
+    #total { font-size:1.8rem; font-weight:600; color:var(--green); text-align:right; }
+
+    .laporan-summary { background:#e8f5e9; padding:20px; border-radius:10px; margin:20px 0; }
+    .laporan-summary p { margin:10px 0; font-size:1.1rem; }
+
+    @media (max-width:900px) { #kasir { grid-template-columns:1fr; } }
+
+    /* Struk */
+    #printArea { display:none; }
+    @media print {
+      body * { visibility:hidden; }
+      #printArea, #printArea * { visibility:visible; }
+      #printArea { position:absolute; left:0; top:0; width:58mm; font-family:'Roboto Mono',monospace; font-size:12px; line-height:1.3; padding:5mm; }
+      .total-line { border-top:1px dashed #000; margin:8px 0; padding-top:8px; font-weight:bold; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>Kasir - Kompas Coffee</h1>
+    <p style="text-align:center; color:#666;">Surabaya • Kopi Asli • Nikmati Setiap Hari</p>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="menu">Daftar Menu</button>
+      <button class="tab-btn" data-tab="manage">Kelola Menu</button>
+      <button class="tab-btn" data-tab="kasir">Kasir</button>
+      <button class="tab-btn" data-tab="laporan">Laporan Penjualan</button>
+    </div>
+
+    <!-- TAB DAFTAR MENU -->
+    <div id="menu" class="section active">
+      <h2>Daftar Menu Kompas Coffee</h2>
+      <p style="text-align:center; color:#666; font-size:0.95rem;">Klik tombol + atau baris untuk tambah pesanan</p>
+      <table id="tabelMenu">
+        <thead>
+          <tr><th>No</th><th>Menu</th><th>Harga</th><th>Stok</th><th>+</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- TAB KELOLA MENU -->
+    <div id="manage" class="section">
+      <h2>Kelola Menu</h2>
+      <div class="form-group"><label>Nama Menu</label><input type="text" id="namaMenu" placeholder="Contoh: Kopi Susu Gula Aren"></div>
+      <div class="form-group"><label>Harga (Rp)</label><input type="number" id="hargaMenu" placeholder="28000"></div>
+      <div class="form-group"><label>Stok Awal / Tambah</label><input type="number" id="stokMenu" placeholder="50"></div>
+      <button onclick="tambahMenu()">Tambah / Update Menu</button>
+
+      <h3>Daftar Menu (klik harga untuk edit)</h3>
+      <table id="tabelManage">
+        <thead><tr><th>No</th><th>Menu</th><th>Harga</th><th>Stok</th><th>Aksi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- TAB KASIR -->
+    <div id="kasir" class="section">
+      <h2>Kasir Penjualan</h2>
+      <div id="kasir-layout">
+        <div>
+          <div class="form-group">
+            <label>Cari Menu (opsional)</label>
+            <input type="text" id="cariMenu" placeholder="Ketik nama menu..." oninput="cariDanTambah()">
+          </div>
+          <h3>Keranjang</h3>
+          <table id="tabelKeranjang">
+            <thead><tr><th>Menu</th><th>Harga</th><th>Jml</th><th>Subtotal</th><th></th></tr></thead>
+            <tbody id="cart-items"></tbody>
+          </table>
+        </div>
+
+        <div id="summary">
+          <h3>Ringkasan</h3>
+          <p style="font-size:1.3rem;">Total: <span id="total">Rp 0</span></p>
+          <div class="form-group"><label>Diskon (%)</label><input type="number" id="diskon" value="0" min="0" max="50"></div>
+          <p>Total Akhir: <span id="totalAkhir">Rp 0</span></p>
+          <div class="form-group"><label>Uang Bayar</label><input type="number" id="uangBayar" placeholder="Nominal bayar"></div>
+          <p>Kembalian: <span id="kembalian">Rp 0</span></p>
+          <button onclick="prosesBayar()">Bayar & Cetak Struk</button>
+          <button class="btn-red" onclick="batalKeranjang()">Batal</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB LAPORAN PENJUALAN -->
+    <div id="laporan" class="section">
+      <h2>Laporan Penjualan</h2>
+      <div class="laporan-summary">
+        <p><strong>Tanggal:</strong> <span id="hariIni">-</span></p>
+        <p><strong>Jumlah Transaksi:</strong> <span id="jumlahTransaksi">0</span></p>
+        <p><strong>Total Omset Hari Ini:</strong> <span id="totalOmset">Rp 0</span></p>
+        <p><strong>Rata-rata per Transaksi:</strong> <span id="rataRata">Rp 0</span></p>
+      </div>
+
+      <h3>Riwayat Transaksi Hari Ini</h3>
+      <table id="tabelRiwayat">
+        <thead><tr><th>Waktu</th><th>Total</th><th>Detail Item</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- AREA CETAK STRUK -->
+  <div id="printArea">
+    <h2 style="text-align:center; margin:0;">Kompas Coffee</h2>
+    <p style="text-align:center; margin:5px 0;">Surabaya • WA: 08xx-xxxx-xxxx</p>
+    <hr style="border:1px dashed #000; margin:8px 0;">
+    <p id="struk-waktu"></p>
+    <table style="width:100%; font-size:11px;">
+      <thead><tr><th>Item</th><th>Qty</th><th>Harga</th></tr></thead>
+      <tbody id="struk-items"></tbody>
+    </table>
+    <div class="total-line">
+      <p>Total: <span id="struk-total"></span></p>
+      <p>Diskon: <span id="struk-diskon"></span></p>
+      <p><strong>Total Akhir: <span id="struk-total-akhir"></span></strong></p>
+      <p>Bayar: <span id="struk-bayar"></span></p>
+      <p>Kembalian: <span id="struk-kembalian"></span></p>
+    </div>
+    <p style="text-align:center; margin-top:15px; font-style:italic;">Terima Kasih! Selamat Menikmati ☕</p>
+  </div>
+
+  <script>
+    let menuList = JSON.parse(localStorage.getItem('kompasMenu')) || [
+      {nama: "Espresso", harga: 22000, stok: 999},
+      {nama: "Americano", harga: 25000, stok: 999},
+      {nama: "Kopi Susu Gula Aren", harga: 28000, stok: 999},
+      {nama: "Latte", harga: 32000, stok: 999},
+      {nama: "Cappuccino", harga: 32000, stok: 999},
+      {nama: "Cold Brew", harga: 35000, stok: 999},
+      {nama: "Matcha Latte", harga: 38000, stok: 999},
+      {nama: "Makanan Ringan", harga: 15000, stok: 999}
+    ];
+
+    let riwayatTransaksi = JSON.parse(localStorage.getItem('kompasRiwayat')) || [];
+    let keranjang = [];
+
+    function simpanMenu() { 
+      localStorage.setItem('kompasMenu', JSON.stringify(menuList)); 
+      renderSemua(); 
+    }
+
+    function simpanRiwayat() { 
+      localStorage.setItem('kompasRiwayat', JSON.stringify(riwayatTransaksi)); 
+      renderLaporan(); 
+    }
+
+    function renderSemua() {
+      renderMenu();
+      renderManage();
+      renderLaporan();
+    }
+
+    function renderMenu() {
+      const tbody = document.querySelector('#tabelMenu tbody');
+      tbody.innerHTML = '';
+      menuList.forEach((m, i) => {
+        const tr = document.createElement('tr');
+        const disabled = m.stok <= 0 ? 'disabled' : '';
+        tr.classList.add('clickable');
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td>${m.nama}</td>
+          <td>Rp ${m.harga.toLocaleString('id-ID')}</td>
+          <td>${m.stok}</td>
+          <td>
+            <button class="btn-plus" ${disabled} onclick="tambahDariKlik(${i}); event.stopPropagation();">+</button>
+          </td>
+        `;
+        if (m.stok > 0) {
+          tr.onclick = () => tambahDariKlik(i);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+
+    function tambahDariKlik(index) {
+      const m = menuList[index];
+      if (m.stok <= 0) return;
+
+      const ada = keranjang.find(k => k.nama === m.nama);
+      if (ada) {
+        if (ada.jumlah < m.stok) ada.jumlah++;
+      } else {
+        keranjang.push({ ...m, jumlah: 1 });
+      }
+      renderKeranjang();
+    }
+
+    function renderManage() {
+      const tbody = document.querySelector('#tabelManage tbody');
+      tbody.innerHTML = '';
+      menuList.forEach((m, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td>${m.nama}</td>
+          <td class="editable" contenteditable="true" onblur="updateHarga(${i}, this.innerText)">Rp ${m.harga.toLocaleString('id-ID')}</td>
+          <td>${m.stok}</td>
+          <td><button class="btn-red" onclick="hapusMenu(${i})">Hapus</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateHarga(index, text) {
+      const num = parseInt(text.replace(/[^0-9]/g, '')) || menuList[index].harga;
+      menuList[index].harga = num;
+      simpanMenu();
+    }
+
+    function tambahMenu() {
+      const nama = document.getElementById('namaMenu').value.trim();
+      const harga = parseInt(document.getElementById('hargaMenu').value) || 0;
+      const stok = parseInt(document.getElementById('stokMenu').value) || 0;
+
+      if (!nama || harga <= 0) {
+        alert('Isi nama menu dan harga dengan benar!');
+        return;
+      }
+
+      const exist = menuList.find(m => m.nama.toLowerCase() === nama.toLowerCase());
+      if (exist) {
+        exist.harga = harga;
+        exist.stok += stok;
+        alert(`Menu "${nama}" berhasil diupdate!`);
+      } else {
+        menuList.push({ nama, harga, stok });
+        alert(`Menu "${nama}" berhasil ditambahkan!`);
+      }
+
+      simpanMenu();
+      document.getElementById('namaMenu').value = '';
+      document.getElementById('hargaMenu').value = '';
+      document.getElementById('stokMenu').value = '';
+    }
+
+    function hapusMenu(index) {
+      if (confirm('Yakin ingin hapus menu ini?')) {
+        menuList.splice(index, 1);
+        simpanMenu();
+      }
+    }
+
+    function cariDanTambah() {
+      const q = document.getElementById('cariMenu').value.trim().toLowerCase();
+      if (!q) return;
+      const found = menuList.find(m => m.nama.toLowerCase().includes(q) && m.stok > 0);
+      if (found) {
+        const ada = keranjang.find(k => k.nama === found.nama);
+        if (ada) {
+          if (ada.jumlah < found.stok) ada.jumlah++;
+        } else {
+          keranjang.push({ ...found, jumlah: 1 });
+        }
+        renderKeranjang();
+        document.getElementById('cariMenu').value = '';
+      }
+    }
+
+    function renderKeranjang() {
+      const tbody = document.getElementById('cart-items');
+      tbody.innerHTML = '';
+      let total = 0;
+      keranjang.forEach((k, i) => {
+        const sub = k.harga * k.jumlah;
+        total += sub;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${k.nama}</td>
+          <td>Rp ${k.harga.toLocaleString('id-ID')}</td>
+          <td><input type="number" min="1" value="${k.jumlah}" style="width:60px;" onchange="updateJml(${i},this.value)"></td>
+          <td>Rp ${sub.toLocaleString('id-ID')}</td>
+          <td><button class="btn-red" onclick="hapusItem(${i})">X</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const disk = parseInt(document.getElementById('diskon').value) || 0;
+      const diskVal = total * (disk / 100);
+      const akhir = total - diskVal;
+
+      document.getElementById('total').textContent = `Rp ${total.toLocaleString('id-ID')}`;
+      document.getElementById('totalAkhir').textContent = `Rp ${akhir.toLocaleString('id-ID')}`;
+      hitungKembali();
+    }
+
+    function updateJml(i, val) {
+      const qty = parseInt(val);
+      if (isNaN(qty) || qty < 1) return;
+      const max = menuList.find(m => m.nama === keranjang[i].nama).stok;
+      if (qty <= max) {
+        keranjang[i].jumlah = qty;
+        renderKeranjang();
+      } else {
+        alert('Jumlah melebihi stok!');
+      }
+    }
+
+    function hapusItem(i) { 
+      keranjang.splice(i,1); 
+      renderKeranjang(); 
+    }
+
+    function batalKeranjang() { 
+      if(confirm('Batalkan semua pesanan?')) { 
+        keranjang = []; 
+        renderKeranjang(); 
+      } 
+    }
+
+    function hitungKembali() {
+      const akhir = parseInt(document.getElementById('totalAkhir').textContent.replace(/[^0-9]/g,'')) || 0;
+      const bayar = parseInt(document.getElementById('uangBayar').value) || 0;
+      document.getElementById('kembalian').textContent = bayar >= akhir ? `Rp ${(bayar-akhir).toLocaleString('id-ID')}` : 'Uang kurang!';
+    }
+
+    document.getElementById('uangBayar').addEventListener('input', hitungKembali);
+    document.getElementById('diskon').addEventListener('input', renderKeranjang);
+
+    function prosesBayar() {
+      const akhir = parseInt(document.getElementById('totalAkhir').textContent.replace(/[^0-9]/g,'')) || 0;
+      const bayar = parseInt(document.getElementById('uangBayar').value) || 0;
+      if (bayar < akhir) return alert('Uang pembayaran kurang!');
+      if (keranjang.length === 0) return alert('Keranjang masih kosong!');
+
+      keranjang.forEach(k => {
+        const m = menuList.find(menu => menu.nama === k.nama);
+        if (m) m.stok -= k.jumlah;
+      });
+
+      const waktu = new Date().toLocaleString('id-ID');
+      const detail = keranjang.map(k => `${k.nama} x${k.jumlah}`).join(', ');
+      riwayatTransaksi.push({ waktu, total: akhir, detail });
+
+      simpanMenu();
+      simpanRiwayat();
+
+      cetakStruk(waktu, bayar);
+
+      alert('Transaksi berhasil! Struk akan dicetak.');
+      keranjang = [];
+      renderKeranjang();
+    }
+
+    function cetakStruk(waktu, bayar) {
+      const total = parseInt(document.getElementById('total').textContent.replace(/[^0-9]/g,'')) || 0;
+      const disk = parseInt(document.getElementById('diskon').value) || 0;
+      const diskVal = total * (disk / 100);
+      const akhir = total - diskVal;
+      const kembali = bayar - akhir;
+
+      document.getElementById('struk-waktu').textContent = `Waktu: ${waktu}`;
+      document.getElementById('struk-total').textContent = `Rp ${total.toLocaleString('id-ID')}`;
+      document.getElementById('struk-diskon').textContent = `${disk}% (Rp ${diskVal.toLocaleString('id-ID')})`;
+      document.getElementById('struk-total-akhir').textContent = `Rp ${akhir.toLocaleString('id-ID')}`;
+      document.getElementById('struk-bayar').textContent = `Rp ${bayar.toLocaleString('id-ID')}`;
+      document.getElementById('struk-kembalian').textContent = `Rp ${kembali.toLocaleString('id-ID')}`;
+
+      const tbody = document.getElementById('struk-items');
+      tbody.innerHTML = '';
+      keranjang.forEach(k => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${k.nama}</td><td>${k.jumlah}</td><td>Rp ${(k.harga*k.jumlah).toLocaleString('id-ID')}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      window.print();
+    }
+
+    function renderLaporan() {
+      const hariIni = new Date().toLocaleDateString('id-ID', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+      document.getElementById('hariIni').textContent = hariIni;
+
+      const hariIniStr = new Date().toLocaleDateString('id-ID', { year:'numeric', month:'2-digit', day:'2-digit' });
+      const transHariIni = riwayatTransaksi.filter(r => r.waktu.startsWith(hariIniStr));
+
+      let omset = 0;
+      transHariIni.forEach(t => omset += t.total);
+
+      const jumlah = transHariIni.length;
+      const rata = jumlah > 0 ? Math.round(omset / jumlah) : 0;
+
+      document.getElementById('jumlahTransaksi').textContent = jumlah;
+      document.getElementById('totalOmset').textContent = `Rp ${omset.toLocaleString('id-ID')}`;
+      document.getElementById('rataRata').textContent = `Rp ${rata.toLocaleString('id-ID')}`;
+
+      const tbody = document.querySelector('#tabelRiwayat tbody');
+      tbody.innerHTML = '';
+      transHariIni.forEach(t => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${t.waktu}</td><td>Rp ${t.total.toLocaleString('id-ID')}</td><td>${t.detail}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Init pertama kali
+    renderSemua();
+  </script>
+</body>
+</html>
